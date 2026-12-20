@@ -14,7 +14,7 @@
     <application
         android:allowBackup="true"
         android:label="BT Battery Monitor"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
 
         <activity
             android:name=".MainActivity"
