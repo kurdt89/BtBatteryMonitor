@@ -14,7 +14,7 @@
     <application
         android:allowBackup="true"
         android:label="BT Battery Monitor"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
@@ -25,7 +25,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Receiver per intercettare aggiornamenti batteria in background -->
         <receiver
             android:name=".BluetoothBatteryReceiver"
             android:exported="true">
@@ -37,4 +36,3 @@
         </receiver>
     </application>
 </manifest>
-
