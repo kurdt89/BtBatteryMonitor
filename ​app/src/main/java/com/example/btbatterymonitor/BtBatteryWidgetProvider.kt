@@ -22,6 +22,15 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val prefs = context.getSharedPreferences("bt_widget_prefs", Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        for (appWidgetId in appWidgetIds) {
+            editor.remove("widget_addr_$appWidgetId")
+        }
+        editor.apply()
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == "com.example.btbatterymonitor.ACTION_REFRESH_WIDGET") {
@@ -42,8 +51,10 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_bt_battery)
             val storage = BatteryStorage(context)
+            val widgetPrefs = context.getSharedPreferences("bt_widget_prefs", Context.MODE_PRIVATE)
+            val savedAddress = widgetPrefs.getString("widget_addr_$appWidgetId", null)
 
-            var displayName = "Nessun dispositivo"
+            var displayName = "Configura widget"
             var displayBattery = "N/D"
             var statusText = "Tocca per aggiornare"
 
@@ -51,21 +62,29 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                 val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
                 val bonded = btManager.adapter?.bondedDevices
                 if (!bonded.isNullOrEmpty()) {
-                    // Cerca prima un dispositivo connesso, altrimenti usa il primo associato
-                    val target = bonded.firstOrNull { isConnected(it) } ?: bonded.first()
-                    displayName = target.name ?: "Dispositivo BT"
-
-                    val connected = isConnected(target)
-                    val live = if (connected) getBatteryLevel(target) else -1
-                    val level = if (live in 0..100) {
-                        storage.saveBatteryLevel(target.address, live)
-                        live
+                    val target = if (savedAddress != null) {
+                        bonded.firstOrNull { it.address == savedAddress }
                     } else {
-                        storage.getLastBatteryLevel(target.address)
+                        bonded.firstOrNull { isConnected(it) } ?: bonded.first()
                     }
 
-                    displayBattery = if (level >= 0) "$level%" else "N/D"
-                    statusText = if (connected) "Connesso" else "Ultimo livello noto"
+                    if (target != null) {
+                        displayName = target.name ?: "Dispositivo BT"
+                        val connected = isConnected(target)
+                        val live = if (connected) getBatteryLevel(target) else -1
+                        val level = if (live in 0..100) {
+                            storage.saveBatteryLevel(target.address, live)
+                            live
+                        } else {
+                            storage.getLastBatteryLevel(target.address)
+                        }
+
+                        displayBattery = if (level >= 0) "$level%" else "N/D"
+                        statusText = if (connected) "Connesso" else "Ultimo livello noto"
+                    } else {
+                        displayName = "Non trovato"
+                        statusText = "Dispositivo rimosso"
+                    }
                 }
             } catch (e: SecurityException) {
                 statusText = "Apri l'app per i permessi"
@@ -75,7 +94,6 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_battery_level, displayBattery)
             views.setTextViewText(R.id.widget_status, statusText)
 
-            // Rendi il widget cliccabile per aggiornare
             val refreshIntent = Intent(context, BtBatteryWidgetProvider::class.java).apply {
                 action = "com.example.btbatterymonitor.ACTION_REFRESH_WIDGET"
             }
