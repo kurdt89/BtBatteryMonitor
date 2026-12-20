@@ -76,6 +76,18 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                             storage.saveBatteryLevel(target.address, live)
                             live
                         } else {
+                            if (connected) {
+                                BleBatteryReader.readBattery(context, target) { bleLevel ->
+                                    if (bleLevel in 0..100) {
+                                        storage.saveBatteryLevel(target.address, bleLevel)
+                                        val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
+                                        updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Dispositivo BT")
+                                        updatedViews.setTextViewText(R.id.widget_battery_level, "$bleLevel%")
+                                        updatedViews.setTextViewText(R.id.widget_status, "Connesso (BLE)")
+                                        appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
+                                    }
+                                }
+                            }
                             storage.getLastBatteryLevel(target.address)
                         }
 
