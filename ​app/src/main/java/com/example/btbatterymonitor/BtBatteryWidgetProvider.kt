@@ -1,0 +1,109 @@
+package com.example.btbatterymonitor
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+
+class BtBatteryWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        for (appWidgetId in appWidgetIds) {
+            updateWidget(context, appWidgetManager, appWidgetId)
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == "com.example.btbatterymonitor.ACTION_REFRESH_WIDGET") {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, BtBatteryWidgetProvider::class.java)
+            )
+            onUpdate(context, manager, ids)
+        }
+    }
+
+    companion object {
+        @SuppressLint("MissingPermission")
+        fun updateWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
+            val views = RemoteViews(context.packageName, R.layout.widget_bt_battery)
+            val storage = BatteryStorage(context)
+
+            var displayName = "Nessun dispositivo"
+            var displayBattery = "N/D"
+            var statusText = "Tocca per aggiornare"
+
+            try {
+                val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                val bonded = btManager.adapter?.bondedDevices
+                if (!bonded.isNullOrEmpty()) {
+                    // Cerca prima un dispositivo connesso, altrimenti usa il primo associato
+                    val target = bonded.firstOrNull { isConnected(it) } ?: bonded.first()
+                    displayName = target.name ?: "Dispositivo BT"
+
+                    val connected = isConnected(target)
+                    val live = if (connected) getBatteryLevel(target) else -1
+                    val level = if (live in 0..100) {
+                        storage.saveBatteryLevel(target.address, live)
+                        live
+                    } else {
+                        storage.getLastBatteryLevel(target.address)
+                    }
+
+                    displayBattery = if (level >= 0) "$level%" else "N/D"
+                    statusText = if (connected) "Connesso" else "Ultimo livello noto"
+                }
+            } catch (e: SecurityException) {
+                statusText = "Apri l'app per i permessi"
+            }
+
+            views.setTextViewText(R.id.widget_device_name, displayName)
+            views.setTextViewText(R.id.widget_battery_level, displayBattery)
+            views.setTextViewText(R.id.widget_status, statusText)
+
+            // Rendi il widget cliccabile per aggiornare
+            val refreshIntent = Intent(context, BtBatteryWidgetProvider::class.java).apply {
+                action = "com.example.btbatterymonitor.ACTION_REFRESH_WIDGET"
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                appWidgetId,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+
+        private fun isConnected(device: android.bluetooth.BluetoothDevice): Boolean {
+            return try {
+                device.javaClass.getMethod("isConnected").invoke(device) as Boolean
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        private fun getBatteryLevel(device: android.bluetooth.BluetoothDevice): Int {
+            return try {
+                device.javaClass.getMethod("getBatteryLevel").invoke(device) as Int
+            } catch (e: Exception) {
+                -1
+            }
+        }
+    }
+}
