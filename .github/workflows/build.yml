@@ -1,4 +1,9 @@
-name: Build Android APK
+   - name: Debug files and build
+     run: |
+       ls -la
+       ls -la app
+       cat settings.gradle.kts
+       gradle :app:assembleDebug
 
 on:
   push:
