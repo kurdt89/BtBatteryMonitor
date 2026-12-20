@@ -1,9 +1,4 @@
-   - name: Debug files and build
-     run: |
-       ls -la
-       ls -la app
-       cat settings.gradle.kts
-       gradle :app:assembleDebug
+name: Build Android APK
 
 on:
   push:
@@ -29,8 +24,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug
+      - name: Debug files and build
+        run: |
+          pwd
+          ls -la
+          ls -la app
+          gradle :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
