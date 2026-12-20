@@ -25,6 +25,7 @@
             </intent-filter>
         </activity>
 
+        <!-- Receiver per il monitoraggio batteria in background -->
         <receiver
             android:name=".BluetoothBatteryReceiver"
             android:exported="true">
@@ -34,5 +35,19 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+
+        <!-- Receiver per il widget nella schermata Home -->
+        <receiver
+            android:name=".BtBatteryWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.btbatterymonitor.ACTION_REFRESH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bt_battery_widget_info" />
+        </receiver>
+
     </application>
 </manifest>
