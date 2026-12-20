@@ -27,7 +27,6 @@ class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Imposta il risultato su CANCELED nel caso l'utente chiuda la schermata senza scegliere
         setResult(Activity.RESULT_CANCELED)
 
         appWidgetId = intent?.extras?.getInt(
@@ -87,15 +86,12 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 
     private fun selectDeviceAndFinish(address: String) {
-        // Salva l'indirizzo MAC associato a questo specifico ID widget
         val prefs = getSharedPreferences("bt_widget_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("widget_addr_$appWidgetId", address).apply()
 
-        // Aggiorna subito il widget
         val appWidgetManager = AppWidgetManager.getInstance(this)
         BtBatteryWidgetProvider.updateWidget(this, appWidgetManager, appWidgetId)
 
-        // Restituisce il risultato positivo al launcher Android
         val resultValue = Intent().apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         }
