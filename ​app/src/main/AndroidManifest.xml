@@ -25,6 +25,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Activity per scegliere il dispositivo del widget -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Receiver per il monitoraggio batteria in background -->
         <receiver
             android:name=".BluetoothBatteryReceiver"
