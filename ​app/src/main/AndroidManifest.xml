@@ -58,5 +58,16 @@
                 android:resource="@xml/bt_battery_widget_info" />
         </receiver>
 
+        <!-- Servizio per leggere la batteria del Galaxy Watch e Buds dalle notifiche -->
+        <service
+            android:name=".WatchNotificationListener"
+            android:label="Lettore Batteria Watch"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
     </application>
 </manifest>
