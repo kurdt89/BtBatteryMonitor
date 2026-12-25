@@ -76,7 +76,34 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                             storage.saveBatteryLevel(target.address, live)
                             live
                         } else {
-                            if (connected) {
+                            storage.getLastBatteryLevel(target.address)
+                        }
+
+                        displayBattery = if (level >= 0) "$level%" else "N/D"
+                        statusText = if (connected) "Connesso" else "Ultimo livello noto"
+
+                        if (connected) {
+                            val isBuds = target.name?.lowercase()?.contains("buds") == true
+                            if (isBuds) {
+                                // Tentativo lettura RFCOMM per L%, R% e Case% sui Galaxy Buds
+                                GalaxyBudsRfcommReader.readBattery(target) { info ->
+                                    if (info != null) {
+                                        val parts = buildList {
+                                            if (info.left in 0..100) add("L ${info.left}%")
+                                            if (info.right in 0..100) add("R ${info.right}%")
+                                            if (info.case in 0..100) add("C ${info.case}%")
+                                        }
+                                        if (parts.isNotEmpty()) {
+                                            val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
+                                            updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Galaxy Buds")
+                                            updatedViews.setTextViewText(R.id.widget_battery_level, parts.joinToString(" · "))
+                                            updatedViews.setTextViewText(R.id.widget_status, "Connesso (RFCOMM)")
+                                            appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
+                                        }
+                                    }
+                                }
+                            } else if (live !in 0..100) {
+                                // Fallback BLE GATT (0x180F / 0x2A19) per altri dispositivi connessi
                                 BleBatteryReader.readBattery(context, target) { bleLevel ->
                                     if (bleLevel in 0..100) {
                                         storage.saveBatteryLevel(target.address, bleLevel)
@@ -88,11 +115,7 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                     }
                                 }
                             }
-                            storage.getLastBatteryLevel(target.address)
                         }
-
-                        displayBattery = if (level >= 0) "$level%" else "N/D"
-                        statusText = if (connected) "Connesso" else "Ultimo livello noto"
                     } else {
                         displayName = "Non trovato"
                         statusText = "Dispositivo rimosso"
