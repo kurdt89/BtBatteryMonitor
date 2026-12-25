@@ -85,8 +85,10 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                         if (connected) {
                             val isBuds = target.name?.lowercase()?.contains("buds") == true
                             if (isBuds) {
-                                // Tentativo lettura RFCOMM per L%, R% e Case% sui Galaxy Buds
-                                GalaxyBudsRfcommReader.readBattery(target) { info ->
+                                GalaxyBudsRfcommReader.readBattery(target) { result ->
+                                    val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
+                                    updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Galaxy Buds")
+                                    val info = result.info
                                     if (info != null) {
                                         val parts = buildList {
                                             if (info.left in 0..100) add("L ${info.left}%")
@@ -94,16 +96,13 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                             if (info.case in 0..100) add("C ${info.case}%")
                                         }
                                         if (parts.isNotEmpty()) {
-                                            val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
-                                            updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Galaxy Buds")
                                             updatedViews.setTextViewText(R.id.widget_battery_level, parts.joinToString(" · "))
-                                            updatedViews.setTextViewText(R.id.widget_status, "Connesso (RFCOMM)")
-                                            appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
                                         }
                                     }
+                                    updatedViews.setTextViewText(R.id.widget_status, result.status)
+                                    appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
                                 }
                             } else if (live !in 0..100) {
-                                // Fallback BLE GATT (0x180F / 0x2A19) per altri dispositivi connessi
                                 BleBatteryReader.readBattery(context, target) { bleLevel ->
                                     if (bleLevel in 0..100) {
                                         storage.saveBatteryLevel(target.address, bleLevel)
