@@ -71,6 +71,9 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                     if (target != null) {
                         displayName = target.name ?: "Dispositivo BT"
                         val connected = isConnected(target)
+                        val isBuds = target.name?.lowercase()?.contains("buds") == true
+                        val savedRfcommText = widgetPrefs.getString("last_buds_text_${target.address}", null)
+
                         val live = if (connected) getBatteryLevel(target) else -1
                         val level = if (live in 0..100) {
                             storage.saveBatteryLevel(target.address, live)
@@ -79,11 +82,17 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                             storage.getLastBatteryLevel(target.address)
                         }
 
-                        displayBattery = if (level >= 0) "$level%" else "N/D"
+                        // Se ci sono dati RFCOMM salvati (L · R · C), usali anche quando le cuffie sono disconnesse
+                        displayBattery = if (isBuds && !savedRfcommText.isNullOrBlank()) {
+                            savedRfcommText
+                        } else if (level >= 0) {
+                            "$level%"
+                        } else {
+                            "N/D"
+                        }
                         statusText = if (connected) "Connesso" else "Ultimo livello noto"
 
                         if (connected) {
-                            val isBuds = target.name?.lowercase()?.contains("buds") == true
                             if (isBuds) {
                                 GalaxyBudsRfcommReader.readBattery(target) { result ->
                                     val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
@@ -96,7 +105,10 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                             if (info.case in 0..100) add("C ${info.case}%")
                                         }
                                         if (parts.isNotEmpty()) {
-                                            updatedViews.setTextViewText(R.id.widget_battery_level, parts.joinToString(" · "))
+                                            val text = parts.joinToString(" · ")
+                                            // Salva il testo L · R · C così rimane visibile anche da disconnesso
+                                            widgetPrefs.edit().putString("last_buds_text_${target.address}", text).apply()
+                                            updatedViews.setTextViewText(R.id.widget_battery_level, text)
                                         }
                                     }
                                     updatedViews.setTextViewText(R.id.widget_status, result.status)
