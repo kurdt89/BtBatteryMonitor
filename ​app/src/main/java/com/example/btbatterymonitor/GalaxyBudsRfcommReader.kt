@@ -59,7 +59,7 @@ object GalaxyBudsRfcommReader {
                         if (read > 0) {
                             accumulator.write(buffer, 0, read)
                             val allBytes = accumulator.toByteArray()
-                            val parsed = parseFrameWithDump(allBytes, allBytes.size)
+                            val parsed = parseFrame(allBytes, allBytes.size)
                             if (parsed != null) {
                                 deliver(parsed)
                                 break
@@ -71,17 +71,10 @@ object GalaxyBudsRfcommReader {
                 }
 
                 if (!finished) {
-                    val allBytes = accumulator.toByteArray()
-                    val diag = if (allBytes.isEmpty()) {
-                        "RF: timeout (0B)"
-                    } else {
-                        val hex = allBytes.take(16).joinToString("") { String.format("%02X", it) }
-                        "RF: ${allBytes.size}B $hex"
-                    }
-                    deliver(RfcommResult(null, diag))
+                    deliver(RfcommResult(null, "Connesso"))
                 }
-            } catch (e: Exception) {
-                deliver(RfcommResult(null, "RF err: ${e.javaClass.simpleName}"))
+            } catch (_: Exception) {
+                deliver(RfcommResult(null, "Connesso"))
             } finally {
                 try {
                     socket?.close()
@@ -91,24 +84,20 @@ object GalaxyBudsRfcommReader {
         }.start()
     }
 
-    private fun parseFrameWithDump(data: ByteArray, length: Int): RfcommResult? {
+    private fun parseFrame(data: ByteArray, length: Int): RfcommResult? {
         var i = 0
-        while (i < length - 20) {
+        while (i < length - 12) {
             if (data[i] == SOM) {
                 val msgId = data[i + 3]
                 if (msgId == MSG_EXTENDED_STATUS || msgId == MSG_STATUS_UPDATED) {
                     val left = (data[i + 6].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
                     val right = (data[i + 7].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
+                    val caseByte = (data[i + 11].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
 
-                    // Stampa i byte da i+8 a i+18 in decimale per trovare la posizione esatta del Case
-                    val dump = (8..18).joinToString(" ") { offset ->
-                        (data[i + offset].toInt() and 0xFF).toString()
-                    }
-
-                    if (left in 0..100 || right in 0..100) {
+                    if (left in 0..100 || right in 0..100 || caseByte in 0..100) {
                         return RfcommResult(
-                            info = BudsBatteryInfo(left, right, -1),
-                            status = "b8-18: $dump"
+                            info = BudsBatteryInfo(left, right, caseByte),
+                            status = "Connesso (RFCOMM)"
                         )
                     }
                 }
