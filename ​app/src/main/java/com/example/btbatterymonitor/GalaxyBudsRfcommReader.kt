@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.os.Handler
 import android.os.Looper
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.UUID
 
@@ -43,8 +44,7 @@ object GalaxyBudsRfcommReader {
 
         Thread {
             var socket: BluetoothSocket? = null
-            var totalBytes = 0
-            val sample = StringBuilder()
+            val accumulator = ByteArrayOutputStream()
 
             try {
                 socket = device.createRfcommSocketToServiceRecord(BUDS_UUID)
@@ -58,14 +58,9 @@ object GalaxyBudsRfcommReader {
                     if (input.available() > 0) {
                         val read = input.read(buffer)
                         if (read > 0) {
-                            totalBytes += read
-                            if (sample.length < 24) {
-                                for (idx in 0 until read) {
-                                    if (sample.length >= 24) break
-                                    sample.append(String.format("%02X", buffer[idx]))
-                                }
-                            }
-                            val parsed = parseFrame(buffer, read)
+                            accumulator.write(buffer, 0, read)
+                            val allBytes = accumulator.toByteArray()
+                            val parsed = parseFrame(allBytes, allBytes.size)
                             if (parsed != null) {
                                 deliver(RfcommResult(parsed, "Connesso (RFCOMM)"))
                                 break
@@ -77,16 +72,17 @@ object GalaxyBudsRfcommReader {
                 }
 
                 if (!finished) {
-                    val diag = if (totalBytes == 0) {
+                    val allBytes = accumulator.toByteArray()
+                    val diag = if (allBytes.isEmpty()) {
                         "RF: timeout (0B)"
                     } else {
-                        "RF: ${totalBytes}B ${sample}"
+                        val hex = allBytes.take(16).joinToString("") { String.format("%02X", it) }
+                        "RF: ${allBytes.size}B $hex"
                     }
                     deliver(RfcommResult(null, diag))
                 }
             } catch (e: Exception) {
-                val errName = e.javaClass.simpleName
-                deliver(RfcommResult(null, "RF err: $errName"))
+                deliver(RfcommResult(null, "RF err: ${e.javaClass.simpleName}"))
             } finally {
                 try {
                     socket?.close()
@@ -98,20 +94,26 @@ object GalaxyBudsRfcommReader {
 
     private fun parseFrame(data: ByteArray, length: Int): BudsBatteryInfo? {
         var i = 0
-        while (i < length - 8) {
+        while (i < length - 12) {
             if (data[i] == SOM) {
-                val msgId = data[i + 2]
+                val msgId = data[i + 3]
                 if (msgId == MSG_EXTENDED_STATUS || msgId == MSG_STATUS_UPDATED) {
-                    val endIdx = (i + 3 until length).firstOrNull { data[it] == EOM } ?: -1
-                    if (endIdx > i + 8) {
-                        val payloadStart = i + 3
-                        val left = (data[payloadStart + 1].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
-                        val right = (data[payloadStart + 2].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
-                        val case = (data[payloadStart + 3].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
+                    // Struttura rilevata su Buds2 Pro:
+                    // [i]   = FD (SOM)
+                    // [i+1] = 33 (len low)
+                    // [i+2] = 00 (len high)
+                    // [i+3] = 61 (MSG_EXTENDED_STATUS)
+                    // [i+4] = 0E (revision)
+                    // [i+5] = 04 (earType / flags)
+                    // [i+6] = batteryL (0x64 = 100%)
+                    // [i+7] = batteryR (0x64 = 100%)
+                    // [i+8..i+10] = status / placement / batteryCase
+                    val left = (data[i + 6].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
+                    val right = (data[i + 7].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
+                    val caseByte = (data[i + 10].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
 
-                        if (left in 0..100 || right in 0..100 || case in 0..100) {
-                            return BudsBatteryInfo(left, right, case)
-                        }
+                    if (left in 0..100 || right in 0..100 || caseByte in 0..100) {
+                        return BudsBatteryInfo(left, right, caseByte)
                     }
                 }
             }
