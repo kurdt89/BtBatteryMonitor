@@ -24,7 +24,6 @@ object GalaxyBudsRfcommReader {
 
     private val BUDS_UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
     private const val SOM = 0xFD.toByte()
-    private const val EOM = 0xDD.toByte()
     private const val MSG_STATUS_UPDATED = 0x60.toByte()
     private const val MSG_EXTENDED_STATUS = 0x61.toByte()
 
@@ -60,9 +59,9 @@ object GalaxyBudsRfcommReader {
                         if (read > 0) {
                             accumulator.write(buffer, 0, read)
                             val allBytes = accumulator.toByteArray()
-                            val parsed = parseFrame(allBytes, allBytes.size)
+                            val parsed = parseFrameWithDump(allBytes, allBytes.size)
                             if (parsed != null) {
-                                deliver(RfcommResult(parsed, "Connesso (RFCOMM)"))
+                                deliver(parsed)
                                 break
                             }
                         }
@@ -92,28 +91,25 @@ object GalaxyBudsRfcommReader {
         }.start()
     }
 
-    private fun parseFrame(data: ByteArray, length: Int): BudsBatteryInfo? {
+    private fun parseFrameWithDump(data: ByteArray, length: Int): RfcommResult? {
         var i = 0
-        while (i < length - 12) {
+        while (i < length - 20) {
             if (data[i] == SOM) {
                 val msgId = data[i + 3]
                 if (msgId == MSG_EXTENDED_STATUS || msgId == MSG_STATUS_UPDATED) {
-                    // Struttura rilevata su Buds2 Pro:
-                    // [i]   = FD (SOM)
-                    // [i+1] = 33 (len low)
-                    // [i+2] = 00 (len high)
-                    // [i+3] = 61 (MSG_EXTENDED_STATUS)
-                    // [i+4] = 0E (revision)
-                    // [i+5] = 04 (earType / flags)
-                    // [i+6] = batteryL (0x64 = 100%)
-                    // [i+7] = batteryR (0x64 = 100%)
-                    // [i+8..i+10] = status / placement / batteryCase
                     val left = (data[i + 6].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
                     val right = (data[i + 7].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
-                    val caseByte = (data[i + 10].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
 
-                    if (left in 0..100 || right in 0..100 || caseByte in 0..100) {
-                        return BudsBatteryInfo(left, right, caseByte)
+                    // Stampa i byte da i+8 a i+18 in decimale per trovare la posizione esatta del Case
+                    val dump = (8..18).joinToString(" ") { offset ->
+                        (data[i + offset].toInt() and 0xFF).toString()
+                    }
+
+                    if (left in 0..100 || right in 0..100) {
+                        return RfcommResult(
+                            info = BudsBatteryInfo(left, right, -1),
+                            status = "b8-18: $dump"
+                        )
                     }
                 }
             }
