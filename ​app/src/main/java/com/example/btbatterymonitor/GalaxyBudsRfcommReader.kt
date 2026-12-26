@@ -90,11 +90,12 @@ object GalaxyBudsRfcommReader {
             if (data[i] == SOM) {
                 val msgId = data[i + 3]
                 if (msgId == MSG_EXTENDED_STATUS || msgId == MSG_STATUS_UPDATED) {
-                    val left = (data[i + 6].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
-                    val right = (data[i + 7].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
-                    val caseByte = (data[i + 11].toInt() and 0xFF).let { if (it in 0..100) it else -1 }
+                    val left = (data[i + 6].toInt() and 0xFF).let { if (it in 1..100) it else -1 }
+                    val right = (data[i + 7].toInt() and 0xFF).let { if (it in 1..100) it else -1 }
+                    // Ignora 0 perché il firmware lo invia quando la custodia è chiusa / in sleep
+                    val caseByte = (data[i + 11].toInt() and 0xFF).let { if (it in 1..100) it else -1 }
 
-                    if (left in 0..100 || right in 0..100 || caseByte in 0..100) {
+                    if (left in 1..100 || right in 1..100 || caseByte in 1..100) {
                         return RfcommResult(
                             info = BudsBatteryInfo(left, right, caseByte),
                             status = "Connesso (RFCOMM)"
