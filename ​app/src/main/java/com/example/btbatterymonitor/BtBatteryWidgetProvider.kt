@@ -82,7 +82,6 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                             storage.getLastBatteryLevel(target.address)
                         }
 
-                        // Se ci sono dati RFCOMM salvati (L · R · C), usali anche quando le cuffie sono disconnesse
                         displayBattery = if (isBuds && !savedRfcommText.isNullOrBlank()) {
                             savedRfcommText
                         } else if (level >= 0) {
@@ -99,17 +98,32 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                     updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Galaxy Buds")
                                     val info = result.info
                                     if (info != null) {
+                                        val addr = target.address
+                                        // Mantiene l'ultimo valore valido per singolo componente (L, R, C)
+                                        val lastL = widgetPrefs.getInt("last_buds_l_$addr", -1)
+                                        val lastR = widgetPrefs.getInt("last_buds_r_$addr", -1)
+                                        val lastC = widgetPrefs.getInt("last_buds_c_$addr", -1)
+
+                                        val finalL = if (info.left in 1..100) info.left else lastL
+                                        val finalR = if (info.right in 1..100) info.right else lastR
+                                        val finalC = if (info.case in 1..100) info.case else lastC
+
+                                        val editor = widgetPrefs.edit()
+                                        if (finalL in 1..100) editor.putInt("last_buds_l_$addr", finalL)
+                                        if (finalR in 1..100) editor.putInt("last_buds_r_$addr", finalR)
+                                        if (finalC in 1..100) editor.putInt("last_buds_c_$addr", finalC)
+
                                         val parts = buildList {
-                                            if (info.left in 0..100) add("L ${info.left}%")
-                                            if (info.right in 0..100) add("R ${info.right}%")
-                                            if (info.case in 0..100) add("C ${info.case}%")
+                                            if (finalL in 1..100) add("L ${finalL}%")
+                                            if (finalR in 1..100) add("R ${finalR}%")
+                                            if (finalC in 1..100) add("C ${finalC}%")
                                         }
                                         if (parts.isNotEmpty()) {
                                             val text = parts.joinToString(" · ")
-                                            // Salva il testo L · R · C così rimane visibile anche da disconnesso
-                                            widgetPrefs.edit().putString("last_buds_text_${target.address}", text).apply()
+                                            editor.putString("last_buds_text_$addr", text)
                                             updatedViews.setTextViewText(R.id.widget_battery_level, text)
                                         }
+                                        editor.apply()
                                     }
                                     updatedViews.setTextViewText(R.id.widget_status, result.status)
                                     appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
