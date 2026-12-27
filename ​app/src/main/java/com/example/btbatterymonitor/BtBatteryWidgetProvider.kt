@@ -99,7 +99,6 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                     val info = result.info
                                     if (info != null) {
                                         val addr = target.address
-                                        // Mantiene l'ultimo valore valido per singolo componente (L, R, C)
                                         val lastL = widgetPrefs.getInt("last_buds_l_$addr", -1)
                                         val lastR = widgetPrefs.getInt("last_buds_r_$addr", -1)
                                         val lastC = widgetPrefs.getInt("last_buds_c_$addr", -1)
