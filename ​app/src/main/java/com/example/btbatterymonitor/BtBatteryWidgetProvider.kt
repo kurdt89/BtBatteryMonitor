@@ -95,7 +95,8 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                             if (isBuds) {
                                 GalaxyBudsRfcommReader.readBattery(target) { result ->
                                     val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
-                                    updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Galaxy Buds")
+                                    val devName = target.name ?: "Galaxy Buds"
+                                    updatedViews.setTextViewText(R.id.widget_device_name, devName)
                                     val info = result.info
                                     if (info != null) {
                                         val addr = target.address
@@ -123,6 +124,33 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                             updatedViews.setTextViewText(R.id.widget_battery_level, text)
                                         }
                                         editor.apply()
+
+                                        // Controllo soglia alert per L, R e Case
+                                        val threshold = storage.getAlertThreshold(addr)
+                                        if (info.left in 1..threshold) {
+                                            NotificationHelper.sendLowBatteryAlert(
+                                                context = context,
+                                                deviceName = "$devName (L)",
+                                                level = info.left,
+                                                address = "${addr}_L"
+                                            )
+                                        }
+                                        if (info.right in 1..threshold) {
+                                            NotificationHelper.sendLowBatteryAlert(
+                                                context = context,
+                                                deviceName = "$devName (R)",
+                                                level = info.right,
+                                                address = "${addr}_R"
+                                            )
+                                        }
+                                        if (info.case in 1..threshold) {
+                                            NotificationHelper.sendLowBatteryAlert(
+                                                context = context,
+                                                deviceName = "$devName (Case)",
+                                                level = info.case,
+                                                address = "${addr}_C"
+                                            )
+                                        }
                                     }
                                     updatedViews.setTextViewText(R.id.widget_status, result.status)
                                     appWidgetManager.partiallyUpdateAppWidget(appWidgetId, updatedViews)
@@ -131,6 +159,15 @@ class BtBatteryWidgetProvider : AppWidgetProvider() {
                                 BleBatteryReader.readBattery(context, target) { bleLevel ->
                                     if (bleLevel in 0..100) {
                                         storage.saveBatteryLevel(target.address, bleLevel)
+                                        val threshold = storage.getAlertThreshold(target.address)
+                                        if (bleLevel <= threshold) {
+                                            NotificationHelper.sendLowBatteryAlert(
+                                                context = context,
+                                                deviceName = target.name ?: "Dispositivo BT",
+                                                level = bleLevel,
+                                                address = target.address
+                                            )
+                                        }
                                         val updatedViews = RemoteViews(context.packageName, R.layout.widget_bt_battery)
                                         updatedViews.setTextViewText(R.id.widget_device_name, target.name ?: "Dispositivo BT")
                                         updatedViews.setTextViewText(R.id.widget_battery_level, "$bleLevel%")
