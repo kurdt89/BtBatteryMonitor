@@ -38,7 +38,6 @@ object BleBatteryReader {
             mainHandler.post { onResult(level) }
         }
 
-        // Timeout di sicurezza di 8 secondi nel caso il dispositivo non esponga il servizio GATT
         mainHandler.postDelayed({ finish(-1) }, 8000L)
 
         val callback = object : BluetoothGattCallback() {
@@ -71,7 +70,6 @@ object BleBatteryReader {
                 }
             }
 
-            // Callback per Android 13+ (API 33+)
             override fun onCharacteristicRead(
                 gatt: BluetoothGatt,
                 characteristic: BluetoothGattCharacteristic,
@@ -89,7 +87,6 @@ object BleBatteryReader {
                 }
             }
 
-            // Callback per Android 12 e precedenti
             @Deprecated("Deprecated in Java")
             override fun onCharacteristicRead(
                 gatt: BluetoothGatt,
